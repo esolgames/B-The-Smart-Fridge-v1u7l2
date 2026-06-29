@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Smart Fridge - Count vs. Non-Count Sorter</title>
+    
+    <!-- Tailwind CSS for Modern Responsive Layout -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Quicksand:wght@500;600;700;900&display=swap');
+
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background-color: #f0fdfa; /* Soft mint kitchen green */
+            background-image: radial-gradient(#14b8a6 1px, transparent 1px);
+            background-size: 20px 24px;
+        }
+
+        h1, h2, h3, .brand-font {
+            font-family: 'Fredoka One', cursive;
+        }
+
+        /* Fridge Door CSS Hover highlight */
+        .fridge-zone {
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        .zone-hover {
+            transform: scale(1.03);
+            border-color: #0d9488 !important;
+            background-color: #f0fdfa !important;
+            box-shadow: 0 10px 15px -3px rgba(13, 148, 136, 0.2);
+        }
+
+        /* Item card styling */
+        #foodCard {
+            touch-action: none;
+            user-select: none;
+        }
+
+        .card-dragging {
+            cursor: grabbing;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25) !important;
+            transform: scale(1.06) !important;
+            z-index: 50;
+        }
+
+        /* Success absorption animation */
+        .card-absorbed {
+            animation: absorbCard 0.4s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
+        }
+
+        @keyframes absorbCard {
+            0% { transform: scale(1) translateY(0); opacity: 1; }
+            100% { transform: scale(0.1) translateY(80px); opacity: 0; }
+        }
+
+        /* Rubbery snapback error animation */
+        .card-snapback-error {
+            animation: snapbackWobble 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+        }
+
+        @keyframes snapbackWobble {
+            10%, 90% { transform: translate3d(-4px, 0, 0); }
+            20%, 80% { transform: translate3d(8px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-12px, 0, 0); }
+            40%, 60% { transform: translate3d(12px, 0, 0); }
+        }
+
+        /* Speech indicator wave animation */
+        .vocal-bar {
+            animation: vocalWave 1s ease-in-out infinite alternate;
+            animation-play-state: paused;
+        }
+        .vocal-bar:nth-child(2) { animation-delay: 0.15s; }
+        .vocal-bar:nth-child(3) { animation-delay: 0.3s; }
+        .vocal-bar:nth-child(4) { animation-delay: 0.45s; }
+
+        @keyframes vocalWave {
+            0% { height: 4px; }
+            100% { height: 22px; }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between pb-6">
+
+    <!-- Top Navigation Header -->
+    <header class="bg-white shadow-sm border-b border-teal-100 py-3.5 px-4 z-10">
+        <div class="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <span class="text-3xl">🥦</span>
+                <div>
+                    <h1 class="text-xl md:text-2xl text-teal-900 tracking-wide">The Smart Fridge</h1>
+                    <p class="text-xs text-teal-600 font-bold">Unit 7: Shopping • Count vs. Non-Count nouns Sorter</p>
+                </div>
+            </div>
+
+            <!-- Stacking Progress Tracker -->
+            <div class="flex items-center gap-3 bg-teal-50 border border-teal-100 px-4 py-1.5 rounded-full shadow-inner">
+                <span class="text-xs font-black text-teal-700">Groceries Stocked:</span>
+                <div class="relative w-24 bg-teal-200 h-2.5 rounded-full overflow-hidden">
+                    <div id="progressBar" class="bg-teal-500 h-full w-0 transition-all duration-300"></div>
+                </div>
+                <span id="progressLabel" class="text-xs font-black text-teal-800">0 / 12</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="max-w-4xl mx-auto px-4 py-4 w-full flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        
+        <!-- LEFT PANEL: Smart Fridge Shelf Viewports (7 Columns) -->
+        <section class="lg:col-span-7 bg-white p-5 rounded-3xl border border-teal-100 shadow-md flex flex-col justify-between min-h-[420px]">
+            <div class="w-full flex justify-between items-center pb-2 border-b border-slate-100">
+                <span class="bg-teal-100 text-teal-800 font-black text-xs px-3 py-1 rounded-full uppercase tracking-wider">🧊 Fridge Grid</span>
+                <span class="text-xs font-black text-slate-400 uppercase tracking-widest">Swipe Card or Tap Doors</span>
+            </div>
+
+            <!-- Fridge Internal Compartments -->
+            <div id="fridgeSandbox" class="grid grid-cols-2 gap-4 w-full flex-1 mt-4">
+                
+                <!-- Left Door: COUNT (How Many?) -->
+                <div id="zone-count" class="fridge-zone border-4 border-dashed border-teal-200 bg-slate-50/50 rounded-2xl p-3 flex flex-col justify-between items-center text-center cursor-pointer select-none">
+                    <div class="border-b border-teal-100/50 pb-1.5 w-full">
+                        <span class="text-[10px] font-black text-teal-600 uppercase tracking-widest block">Shelf A</span>
+                        <h3 class="brand-font text-teal-800 text-sm md:text-base">🔢 HOW MANY?</h3>
+                        <span class="text-[9px] text-slate-400 font-bold">(Count Nouns)</span>
+                    </div>
+
+                    <!-- Stacking shelf area -->
+                    <div id="shelfCount" class="flex-1 w-full flex flex-wrap gap-2.5 content-center items-center justify-center py-6 min-h-[120px]">
+                        <!-- Correctly placed miniature icons load here -->
+                    </div>
+
+                    <span class="text-[9px] font-black text-teal-500/80 bg-teal-50 px-2.5 py-1 rounded-lg uppercase tracking-wider">Tap to Sort Count</span>
+                </div>
+
+                <!-- Right Door: NON-COUNT (How Much?) -->
+                <div id="zone-noncount" class="fridge-zone border-4 border-dashed border-teal-200 bg-slate-50/50 rounded-2xl p-3 flex flex-col justify-between items-center text-center cursor-pointer select-none">
+                    <div class="border-b border-teal-100/50 pb-1.5 w-full">
+                        <span class="text-[10px] font-black text-teal-600 uppercase tracking-widest block">Shelf B</span>
+                        <h3 class="brand-font text-teal-800 text-sm md:text-base">🍶 HOW MUCH?</h3>
+                        <span class="text-[9px] text-slate-400 font-bold">(Non-Count Nouns)</span>
+                    </div>
+
+                    <!-- Stacking shelf area -->
+                    <div id="shelfNonCount" class="flex-1 w-full flex flex-wrap gap-2.5 content-center items-center justify-center py-6 min-h-[120px]">
+                        <!-- Correctly placed miniature icons load here -->
+                    </div>
+
+                    <span class="text-[9px] font-black text-teal-500/80 bg-teal-50 px-2.5 py-1 rounded-lg uppercase tracking-wider">Tap to Sort Much</span>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- RIGHT PANEL: Grocery Dispatch Tray & Oral Guidance (5 Columns) -->
+        <section class="lg:col-span-5 flex flex-col justify-between gap-4">
+            
+            <!-- Dynamic Drag / Dispatch Table Tray -->
+            <div id="trayContainer" class="bg-white p-5 rounded-3xl border border-teal-100 shadow-md flex flex-col items-center justify-center relative min-h-[220px]">
+                <span class="bg-amber-100 text-amber-800 font-black text-[9px] px-2.5 py-0.5 rounded-full uppercase tracking-wider absolute top-3 left-3">🛒 Unpack Grocery</span>
+                
+                <!-- Floating Interactive Drag Food Card -->
+                <div id="foodCard" class="bg-white border-2 border-amber-200 rounded-3xl p-5 w-full max-w-[210px] shadow-lg text-center flex flex-col items-center justify-center relative cursor-grab transition-shadow duration-150 z-20">
+                    <div class="absolute top-2.5 left-2.5 flex items-center gap-1 opacity-20 pointer-events-none select-none">
+                        <span class="text-xs">🏷️</span> <span class="text-[8px] font-bold">FRESH</span>
+                    </div>
+                    
+                    <!-- Giant Emoji Display -->
+                    <div id="foodEmoji" class="text-6xl py-3 select-none">🍊</div>
+                    
+                    <!-- Food Label -->
+                    <h3 id="foodLabel" class="brand-font text-slate-700 text-lg uppercase tracking-wide">Orange</h3>
+                    <span class="text-[9px] font-black text-amber-500 uppercase tracking-widest block border-t border-amber-100 mt-2.5 pt-2.5 w-full select-none">Drag to shelf or Tap Door</span>
+                </div>
+            </div>
+
+            <!-- Speaking, Phonetics & Grammatical Assist rules -->
+            <div id="controlDeck" class="bg-white p-5 rounded-3xl border border-teal-100 shadow-md flex-1 flex flex-col justify-between gap-4">
+                
+                <div class="text-center border-b border-slate-100 pb-3">
+                    <span class="text-xs font-black text-slate-400 uppercase tracking-widest block mb-2.5">Pronunciation Modeling</span>
+                    
+                    <div class="flex items-center justify-center gap-3">
+                        <button onclick="speakModelSentence()" class="bg-teal-100 hover:bg-teal-200 text-teal-800 font-extrabold px-4 py-2 rounded-xl flex items-center gap-2 text-xs shadow-sm transition-all active:scale-95">
+                            🔊 Pronounce Item Name
+                        </button>
+                        
+                        <!-- Sound wave visual bar effects -->
+                        <div class="flex items-end gap-1 h-5 justify-center">
+                            <div class="w-0.5 bg-teal-500 rounded-full vocal-bar" style="height: 4px;"></div>
+                            <div class="w-0.5 bg-teal-500 rounded-full vocal-bar" style="height: 12px;"></div>
+                            <div class="w-0.5 bg-teal-500 rounded-full vocal-bar" style="height: 8px;"></div>
+                            <div class="w-0.5 bg-teal-500 rounded-full vocal-bar" style="height: 16px;"></div>
+                        </div>
+
+                        <select id="tempoSelect" class="bg-slate-50 border border-slate-200 text-slate-600 text-xs font-bold px-2 py-0.5 rounded outline-none">
+                            <option value="0.7">0.7x (Slow)</option>
+                            <option value="0.85" selected>0.85x</option>
+                            <option value="1.0">1.0x</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Custom Guidance Whisper Reminder -->
+                <div class="bg-amber-50/60 border border-amber-200/50 rounded-2xl p-3 flex items-center gap-3">
+                    <span class="text-2xl animate-pulse">💭</span>
+                    <p class="text-xs font-semibold text-amber-800 leading-tight">"Whisper the name out loud to practice speaking, then sort!"</p>
+                </div>
+
+                <!-- Supportive Grammar Explanation Panel -->
+                <div id="correctionFeedbackBox" class="hidden bg-red-50 border border-red-200 rounded-2xl p-3 text-center flex flex-col items-center justify-between gap-2.5">
+                    <div class="text-center">
+                        <p class="text-xs text-red-800 font-bold uppercase tracking-wider mb-0.5">⚠️ Categorization Alert</p>
+                        <p id="feedbackTipText" class="text-slate-600 font-semibold text-xs leading-normal">You cannot count milk! 1 milk, 2 milks? No.</p>
+                    </div>
+                    <button onclick="applyAutoSortFallback()" class="bg-blue-100 hover:bg-blue-200 active:scale-95 text-blue-800 text-[10px] font-black px-4 py-1.5 rounded-lg shadow-sm transition-all uppercase tracking-wide">
+                        🔧 Auto-Place Item
+                    </button>
+                </div>
+
+                <!-- Control Console bottom layout -->
+                <div class="flex justify-between items-center text-[10px] font-black text-slate-400 uppercase tracking-widest pt-2 border-t border-slate-100">
+                    <span>Smart Sorter Bay</span>
+                    <button onclick="toggleRulebookDrawer()" class="text-teal-600 hover:text-teal-700 font-black">Open Grammar Rules ▼</button>
+                </div>
+
+                <!-- Grammar rulebook helper text -->
+                <div id="rulebookDrawer" class="hidden text-xs bg-teal-50/50 border border-teal-100 rounded-xl p-3 flex flex-col gap-2 leading-relaxed text-slate-600 font-semibold">
+                    <p class="border-b border-teal-100 pb-1.5"><span class="font-extrabold text-teal-700 uppercase">Count Nouns (How Many?):</span><br>Things we can count one by one.<br><span class="italic text-[10px]">(e.g., 1 orange, 2 apples, 3 bananas)</span></p>
+                    <p><span class="font-extrabold text-teal-700 uppercase">Non-Count Nouns (How Much?):</span><br>Liquid, powder, or mass food we cannot count.<br><span class="italic text-[10px]">(e.g., milk, sugar, cheese, bread)</span></p>
+                </div>
+
+            </div>
+        </section>
+    </main>
+
+    <!-- Success Completion screen modal -->
+    <div id="victoryModal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-[32px] p-8 max-w-sm w-full text-center shadow-2xl border border-teal-100 transform scale-95 transition-all">
+            <span class="text-7xl">🍎</span>
+            <h3 class="text-3xl text-teal-600 mt-4 mb-2">Squeaky Clean!</h3>
+            <p class="text-slate-600 font-bold text-base mb-6">You unpacked all grocery shopping items, categorized count vs. non-count food perfectly, and stocked the shelves!</p>
+            <button onclick="restartInventory()" class="w-full bg-teal-500 hover:bg-teal-600 text-white font-extrabold py-3.5 px-6 rounded-2xl shadow-lg shadow-teal-200 transition-all active:scale-95 text-lg">Restock Fridge Again</button>
+        </div>
+    </div>
+
+    <!-- Core Interactive Script Logic -->
+    <script>
+        // Grocery inventory datasets matching Textbook items & pricing values
+        const groceryDatabase = [
+            // Count Nouns
+            { id: 1, name: "Orange", emoji: "🍊", type: "count", query: "How many oranges do we need?", tip: "You can count oranges! 1 orange, 2 oranges. Yes." },
+            { id: 2, name: "Apple", emoji: "🍎", type: "count", query: "How many apples do you need?", tip: "You can count apples! 1 apple, 2 apples. Yes." },
+            { id: 3, name: "Banana", emoji: "🍌", type: "count", query: "How many bananas do you need?", tip: "You can count bananas! 1 banana, 2 bananas. Yes." },
+            { id: 4, name: "Egg", emoji: "🥚", type: "count", query: "How many eggs do you need?", tip: "You can count eggs! 1 egg, 2 eggs. Yes." },
+            { id: 5, name: "Peach", emoji: "🍑", type: "count", query: "How many peaches do you need?", tip: "You can count peaches! 1 peach, 2 peaches. Yes." },
+            { id: 6, name: "Potato", emoji: "🥔", type: "count", query: "How many potatoes do you need?", tip: "You can count potatoes! 1 potato, 2 potatoes. Yes." },
+            
+            // Non-Count Nouns
+            { id: 7, name: "Milk", emoji: "🥛", type: "noncount", query: "How much milk do we need?", tip: "You cannot count milk! 1 milk, 2 milks? No, we say 'some milk' or 'a carton of milk'." },
+            { id: 8, name: "Cheese", emoji: "🧀", type: "noncount", query: "How much cheese do we need?", tip: "You cannot count cheese! 1 cheese, 2 cheeses? No, we say 'some cheese' or 'a slice of cheese'." },
+            { id: 9, name: "Sugar", emoji: "🍚", type: "noncount", query: "How much sugar do we need?", tip: "You cannot count sugar grain by grain! We say 'some sugar'." },
+            { id: 10, name: "Juice", emoji: "🧃", type: "noncount", query: "How much juice do we need?", tip: "You cannot count juice liquid! We say 'some juice' or 'a cup of juice'." },
+            { id: 11, name: "Coffee", emoji: "☕", type: "noncount", query: "How much coffee do we need?", tip: "You cannot count coffee liquid! We say 'some coffee'." },
+            { id: 12, name: "Bread", emoji: "🍞", type: "noncount", query: "How much bread do we need?", tip: "In English, bread is non-count! 1 bread, 2 breads? No, we say 'some bread' or 'a loaf of bread'." }
+        ];
+
+        let shuffledGroceries = [];
+        let currentItemIdx = 0;
+        let speechTempo = 0.85;
+
+        // Custom Sound Synthesizer (Web Audio API)
+        function playSfx(type) {
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContext) return;
+                const ctx = new AudioContext();
+                const now = ctx.currentTime;
+
+                if (type === 'suction') {
+                    // Quick sliding ascending pop (item absorbed by fridge)
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(200, now);
+                    osc.frequency.exponentialRampToValueAtTime(800, now + 0.15);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start();
+                    osc.stop(now + 0.15);
+                } else if (type === 'error') {
+                    // Low double warning buzz
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(140, now);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start();
+                    osc.stop(now + 0.25);
+                } else if (type === 'victory') {
+                    // Success scale fanfare chords
+                    const notes = [523.25, 659.25, 783.99, 1046.50];
+                    notes.forEach((freq, i) => {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.frequency.setValueAtTime(freq, now + (i * 0.08));
+                        gain.gain.setValueAtTime(0.1, now + (i * 0.08));
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + (i * 0.08) + 0.2);
+                        osc.start(now + (i * 0.08));
+                        osc.stop(now + (i * 0.08) + 0.2);
+                    });
+                }
+            } catch (e) {
+                console.warn('Web Audio synthesis initial loading catcher.');
+            }
+        }
+
+        // Programmatic Scramble array
+        function shuffle(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        // Initialize Fridge Sorter Round
+        function initFridgeGame() {
+            shuffledGroceries = shuffle(groceryDatabase);
+            currentItemIdx = 0;
+
+            // Clear visual stacking shelves
+            document.getElementById('shelfCount').innerHTML = '';
+            document.getElementById('shelfNonCount').innerHTML = '';
+
+            loadCurrentGrocery();
+            setupDraggingInteractions();
+            setupDirectTaps();
+        }
+
+        // Load specific grocery item card
+        function loadCurrentGrocery() {
+            const item = shuffledGroceries[currentItemIdx];
+
+            // Progress tracking
+            const percentage = (currentItemIdx / shuffledGroceries.length) * 100;
+            document.getElementById('progressBar').style.width = `${percentage}%`;
+            document.getElementById('progressLabel').textContent = `${currentItemIdx} / ${shuffledGroceries.length}`;
+
+            // Reset Card display properties
+            document.getElementById('foodEmoji').textContent = item.emoji;
+            document.getElementById('foodLabel').textContent = item.name;
+
+            // Clear classes
+            const foodCard = document.getElementById('foodCard');
+            foodCard.className = "bg-white border-2 border-amber-200 rounded-3xl p-5 w-full max-w-[210px] shadow-lg text-center flex flex-col items-center justify-center relative cursor-grab transition-shadow duration-150 z-20";
+            foodCard.style.transform = 'translate(0px, 0px) rotate(0deg)';
+            foodCard.style.opacity = '1';
+
+            // Hide correction Banner info
+            document.getElementById('correctionFeedbackBox').classList.add('hidden');
+
+            // Vocalize only the name of the food item on load (Does not spoil count/non-count!)
+            setTimeout(() => {
+                speakSpeechSynthesis(item.name);
+            }, 350);
+        }
+
+        // SETUP DIRECT DOOR TAPS AS MOBILE FALLBACK
+        function setupDirectTaps() {
+            document.getElementById('zone-count').onclick = () => evaluateSortingAction('count');
+            document.getElementById('zone-noncount').onclick = () => evaluateSortingAction('noncount');
+        }
+
+        // Evaluate Sorting Action correctness
+        function evaluateSortingAction(fridgeType) {
+            const item = shuffledGroceries[currentItemIdx];
+            const card = document.getElementById('foodCard');
+
+            if (fridgeType === item.type) {
+                // SUCCESS MATCH
+                playSfx('suction');
+
+                // Visual shelf stack item animation addition
+                const shelf = (item.type === 'count') ? document.getElementById('shelfCount') : document.getElementById('shelfNonCount');
+                const mini = document.createElement('span');
+                mini.className = "text-2xl animate-pop-up select-none p-1 bg-white rounded-lg shadow-sm border border-slate-100 flex items-center justify-center";
+                mini.textContent = item.emoji;
+                mini.title = item.name;
+                shelf.appendChild(mini);
+
+                // Add drop success visual transition on card
+                card.classList.add('card-absorbed');
+
+                // Speak correct sentence context aloud as reinforcement
+                setTimeout(() => {
+                    speakSpeechSynthesis(item.query);
+                }, 300);
+
+                // Progress Level steps
+                setTimeout(() => {
+                    nextStep();
+                }, 1800);
+
+            } else {
+                // INCORRECT SELECTION MATCH
+                playSfx('error');
+
+                // Highlight incorrect visual basket red
+                const errorBasket = document.getElementById(`zone-${fridgeType}`);
+                if (errorBasket) {
+                    errorBasket.className = "fridge-zone border-4 border-red-500 bg-red-50 rounded-2xl p-3 flex flex-col justify-between items-center text-center cursor-pointer select-none scale-98 z-10";
+                    setTimeout(() => {
+                        errorBasket.className = "fridge-zone border-4 border-dashed border-teal-200 bg-slate-50/50 rounded-2xl p-3 flex flex-col justify-between items-center text-center cursor-pointer select-none";
+                    }, 800);
+                }
+
+                // Wobble drag card
+                card.classList.add('card-snapback-error');
+                setTimeout(() => {
+                    card.classList.remove('card-snapback-error');
+                }, 500);
+
+                // Give the explicit correct answer visually in the feedback box
+                const feedbackText = document.getElementById('feedbackTipText');
+                const correctTypeName = item.type === 'count' ? 'Count Noun (How Many?)' : 'Non-Count Noun (How Much?)';
+                feedbackText.innerHTML = `Incorrect! <strong>${item.name}</strong> is a <strong>${correctTypeName}</strong>.<br><span class="text-xs mt-1.5 block font-semibold text-slate-500">${item.tip}</span>`;
+                document.getElementById('correctionFeedbackBox').classList.remove('hidden');
+
+                // Give the correct answer verbally as oral guidance
+                const vocalCorrection = `No, ${item.name} is a ${item.type === 'count' ? 'count' : 'non-count'} noun. ${item.query}`;
+                speakSpeechSynthesis(vocalCorrection);
+            }
+        }
+
+        // Apply fallback correction directly
+        function applyAutoSortFallback() {
+            const item = shuffledGroceries[currentItemIdx];
+            evaluateSortingAction(item.type);
+        }
+
+        // Voice TTS Synthesis Phonetic Reader
+        function speakSpeechSynthesis(text) {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'en-US';
+                utterance.rate = speechTempo;
+
+                // Animate voice tracking indicators
+                const bars = document.querySelectorAll('.vocal-bar');
+                bars.forEach(b => b.style.animationPlayState = 'running');
+
+                utterance.onend = () => {
+                    bars.forEach(b => b.style.animationPlayState = 'paused');
+                };
+                utterance.onerror = () => {
+                    bars.forEach(b => b.style.animationPlayState = 'paused');
+                };
+
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        function speakModelSentence() {
+            const item = shuffledGroceries[currentItemIdx];
+            if (item) {
+                // Speak only the item name to prevent spoiling before making a choice
+                speakSpeechSynthesis(item.name);
+            }
+        }
+
+        // Next Step Logic
+        function nextStep() {
+            currentItemIdx++;
+            if (currentItemIdx < shuffledGroceries.length) {
+                loadCurrentGrocery();
+            } else {
+                playSfx('victory');
+                document.getElementById('progressBar').style.width = '100%';
+                document.getElementById('progressLabel').textContent = `12 / 12 Stocked!`;
+                setTimeout(() => {
+                    document.getElementById('victoryModal').classList.remove('hidden');
+                }, 500);
+            }
+        }
+
+        // Reset Round
+        function restartInventory() {
+            document.getElementById('victoryModal').classList.add('hidden');
+            initFridgeGame();
+        }
+
+        // Grammar rulebook drawer toggler
+        function toggleRulebookDrawer() {
+            const drawer = document.getElementById('rulebookDrawer');
+            if (drawer.classList.contains('hidden')) {
+                drawer.classList.remove('hidden');
+            } else {
+                drawer.classList.add('hidden');
+            }
+        }
+
+        // Dynamic coordinate systems listeners setup
+        function setupDraggingInteractions() {
+            const card = document.getElementById('foodCard');
+            const zones = {
+                count: document.getElementById('zone-count'),
+                noncount: document.getElementById('zone-noncount')
+            };
+
+            let isDragging = false;
+            let startX = 0, startY = 0;
+            let currentX = 0, currentY = 0;
+
+            const onStart = (e) => {
+                if (card.classList.contains('card-absorbed')) return;
+
+                isDragging = true;
+                card.classList.add('card-dragging');
+
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+                // Adjust to keep tracking relative back to previous translates
+                startX = clientX - currentX;
+                startY = clientY - currentY;
+                card.style.transition = 'none'; // Disable transition during drag
+            };
+
+            const onMove = (e) => {
+                if (!isDragging) return;
+
+                // Prevent background scrolling on touch devices so dragging is smooth
+                if (e.touches) e.preventDefault();
+
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+                currentX = clientX - startX;
+                currentY = clientY - startY;
+
+                // Update styling coordinate systems in real-time
+                card.style.transform = `translate(${currentX}px, ${currentY}px) rotate(${currentX * 0.05}deg)`;
+
+                // Collisions collision tracking bounding client rectangles
+                const cardRect = card.getBoundingClientRect();
+                for (const [key, zone] of Object.entries(zones)) {
+                    const zoneRect = zone.getBoundingClientRect();
+                    
+                    const isOverlapping = !(cardRect.right < zoneRect.left || 
+                                            cardRect.left > zoneRect.right || 
+                                            cardRect.bottom < zoneRect.top || 
+                                            cardRect.top > zoneRect.bottom);
+                    
+                    if (isOverlapping) {
+                        zone.classList.add('zone-hover');
+                    } else {
+                        zone.classList.remove('zone-hover');
+                    }
+                }
+            };
+
+            const onEnd = () => {
+                if (!isDragging) return;
+                isDragging = false;
+                card.classList.remove('card-dragging');
+
+                const cardRect = card.getBoundingClientRect();
+                let matchedZoneType = null;
+
+                for (const [key, zone] of Object.entries(zones)) {
+                    const zoneRect = zone.getBoundingClientRect();
+                    const isOverlapping = !(cardRect.right < zoneRect.left || 
+                                            cardRect.left > zoneRect.right || 
+                                            cardRect.bottom < zoneRect.top || 
+                                            cardRect.top > zoneRect.bottom);
+                    
+                    zone.classList.remove('zone-hover');
+                    if (isOverlapping) {
+                        matchedZoneType = key;
+                    }
+                }
+
+                if (matchedZoneType) {
+                    evaluateSortingAction(matchedZoneType);
+                    // Reset coordinates for next card
+                    currentX = 0;
+                    currentY = 0;
+                } else {
+                    // Smooth snapback to middle
+                    currentX = 0;
+                    currentY = 0;
+                    card.style.transition = 'transform 0.3s cubic-bezier(0.25, 1, 0.5, 1)';
+                    card.style.transform = 'translate(0px, 0px) rotate(0deg)';
+                }
+            };
+
+            // Bind Event Listeners for Desktop
+            card.addEventListener('mousedown', onStart);
+            document.addEventListener('mousemove', onMove, { passive: false });
+            document.addEventListener('mouseup', onEnd);
+
+            // Bind Event Listeners for Mobile Touch Devices
+            card.addEventListener('touchstart', onStart, { passive: true });
+            document.addEventListener('touchmove', onMove, { passive: false });
+            document.addEventListener('touchend', onEnd);
+        }
+
+        // Adaptive document setup safety for iframe environments
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initFridgeGame);
+        } else {
+            initFridgeGame();
+        }
+    </script>
+</body>
+</html>
